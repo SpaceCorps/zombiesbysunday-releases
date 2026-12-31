@@ -7,7 +7,7 @@ if ($env:GITHUB_REPOSITORY -cne 'SpaceCorps/zombiesbysunday-releases' -or $env:G
 function Read-DraftAssetIdentity {
     $releaseJson=gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json isDraft,tagName,assets 2>$null
     if ($LASTEXITCODE -ne 0) { throw 'Cannot access draft candidate' }
-    Get-MetadataAssetIdentity ($releaseJson|ConvertFrom-Json) $env:RELEASE_TAG
+    Get-MetadataAssetIdentity ($releaseJson|ConvertFrom-Json) $env:RELEASE_TAG $env:MANIFEST_SHA256
 }
 $identity=Read-DraftAssetIdentity
 $dir=Join-Path $env:RUNNER_TEMP ('candidate-'+[guid]::NewGuid().ToString('N'))
