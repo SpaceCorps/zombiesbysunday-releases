@@ -23,7 +23,7 @@ def digest(path):
     with path.open('rb') as f:
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
-def validate(directory, tag, approved_hash):
+def validate(directory, tag, approved_hash, metadata_only=False):
     require(TAG.fullmatch(tag) is not None and len(tag) <= 64)
     require(SHA256.fullmatch(approved_hash) is not None)
     root = Path(directory)
@@ -42,6 +42,9 @@ def validate(directory, tag, approved_hash):
     require(type(i['bytes']) is int and 0 < i['bytes'] <= 2147483648)
     c=m['checks']
     require(type(c) is dict and set(c)=={'windows_sdk','native_tests','standalone_install','standalone_launch'} and all(v is True for v in c.values()))
+    if metadata_only:
+        require({p.name for p in root.iterdir()}=={'release-manifest.json'})
+        return i['filename']
     require({p.name for p in root.iterdir()}=={'release-manifest.json',i['filename']})
     p=root/i['filename']
     require(p.is_file() and not p.is_symlink() and p.stat().st_size==i['bytes'] and digest(p)==i['sha256'])
@@ -49,9 +52,9 @@ def validate(directory, tag, approved_hash):
 
 if __name__=='__main__':
     try:
-        if len(sys.argv)!=4:
+        if len(sys.argv) not in (4,5) or (len(sys.argv)==5 and sys.argv[4]!='--metadata-only'):
             raise ValueError('arguments')
-        print(validate(*sys.argv[1:]))
+        print(validate(*sys.argv[1:4], metadata_only=len(sys.argv)==5))
     except (ValueError,TypeError,KeyError,OSError):
         print('Candidate rejected by manifest/asset policy',file=sys.stderr)
         sys.exit(1)

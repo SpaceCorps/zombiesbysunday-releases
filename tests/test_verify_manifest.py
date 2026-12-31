@@ -27,6 +27,12 @@ class Candidate(unittest.TestCase):
             v.validate(self.root,tag,digest if digest is not None else self.write())
     def test_valid(self):
         self.assertEqual(v.validate(self.root,'v0.1.0',self.write()),self.name)
+    def test_metadata_only_with_no_binary(self):
+        approved=self.write();self.binary.unlink()
+        self.assertEqual(v.validate(self.root,'v0.1.0',approved,metadata_only=True),self.name)
+    def test_metadata_only_rejects_binary(self):
+        with self.assertRaises(ValueError):
+            v.validate(self.root,'v0.1.0',self.write(),metadata_only=True)
     def test_wrong_digest(self):
         self.write();self.reject(digest='b'*64)
     def test_wrong_binary(self):

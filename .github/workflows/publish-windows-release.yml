@@ -1,4 +1,4 @@
-name: Publish approved Windows release
+name: Publish approved release metadata
 on:
   workflow_dispatch:
     inputs:
@@ -33,7 +33,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
           MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
-          RELEASE_SIGNER_SHA256: ${{ vars.RELEASE_SIGNER_SHA256 }}
           ENABLE_PUBLICATION: ${{ vars.ENABLE_PUBLICATION }}
           PUBLISH_CANDIDATE: 'true'
         run: |
