@@ -1,0 +1,41 @@
+name: Draft patch notes
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version whose reviewed notes are in patch-notes/ on main (MAJOR.MINOR.PATCH)
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: release-publication # never while a release is being published
+  cancel-in-progress: false
+jobs:
+  draft:
+    if: github.repository == 'SpaceCorps/zombiesbysunday-releases' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Check the notes and make them the text of the draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo 'Invalid version' >&2; exit 1; }
+          python3 scripts/patch_notes.py check "patch-notes/$VERSION"
+          text=(--title "Zombies by Sunday $VERSION" --notes-file "patch-notes/$VERSION/notes.md" --target "$GITHUB_SHA")
+          drafts=$(gh release list --limit 1000 --json tagName,isDraft --jq ".[] | select(.tagName == \"v$VERSION\") | .isDraft")
+          case "$drafts" in
+            '') gh release create "v$VERSION" --draft "${text[@]}" ;;
+            true) gh release edit "v$VERSION" "${text[@]}" ;;
+            *) echo "v$VERSION is published already or has several drafts; nothing changed" >&2; exit 1 ;;
+          esac
+          echo "The draft v$VERSION has the reviewed notes. Nothing was published and no asset was touched."

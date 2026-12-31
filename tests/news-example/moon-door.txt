@@ -1,0 +1,4 @@
+big | world | The moon has a door, and any umbrella opens it. | Månen har en dörr, och vilket paraply som helst öppnar den.
+new | bag | The bag folds into a paper boat for two spoons. | Väskan går att vika till en pappersbåt för två skedar.
+new | phone | The phone shows the way to the moon, 24/7. | Telefonen visar vägen till månen, dygnet runt.
+fixed | keys | Press M once and the moon no longer opens twice. | Tryck på M en gång, så öppnas månen inte längre två gånger.

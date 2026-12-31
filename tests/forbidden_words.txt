@@ -1,0 +1,4 @@
+# Made up, for the tests. The real list is private and stands in the game repository.
+wobble*
+Blorp
+grey umbrella stand

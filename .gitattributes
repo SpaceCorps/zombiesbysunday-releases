@@ -1,0 +1,3 @@
+# Patch notes are compared byte for byte, on Windows too.
+patch-notes/** text eol=lf
+tests/notes-example/** text eol=lf

@@ -1,0 +1,3 @@
+# Made up for the tests: nothing in this folder is in the game or will be.
+title | The penguin post | Pingvinposten
+intro | Penguins bring the mail now, and the moon has a door. All of it is made up, to show what comes out of a news folder. | Pingviner bär ut posten nu, och månen har en dörr. Allt är påhittat, för att visa vad som kommer ut ur en nyhetsmapp.

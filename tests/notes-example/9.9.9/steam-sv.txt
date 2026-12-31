@@ -1,0 +1,49 @@
+=== Title ===
+9.9.9: Pingvinposten
+
+=== Summary ===
+Pingviner bär ut posten nu, och månen har en dörr. Allt är påhittat, för att visa vad som kommer ut ur en nyhetsmapp.
+
+=== Text ===
+Pingviner bär ut posten nu, och månen har en dörr. Allt är påhittat, för att visa vad som kommer ut ur en nyhetsmapp.
+
+[h2]Det viktigaste[/h2]
+[list]
+[*]Pingviner bär ut posten på torsdagar och vill ha en sill för det.
+[*]Månen har en dörr, och vilket paraply som helst öppnar den.
+[/list]
+
+[h2]Nytt[/h2]
+[h3]Mat[/h3]
+[list]
+[*]En sill håller sig i sju torsdagar om du sjunger för den.
+[/list]
+
+[h3]Väskan[/h3]
+[list]
+[*]Väskan går att vika till en pappersbåt för två skedar.
+[/list]
+
+[h3]Telefonen[/h3]
+[list]
+[*]Telefonen visar vägen till månen, dygnet runt.
+[*]Tryck på P för att ringa till närmaste pingvin.
+[/list]
+
+[h2]Bättre[/h2]
+[h3]Prestanda[/h3]
+[list]
+[*]Brev kommer fram innan de är skrivna, även i 90 km/h.
+[/list]
+
+[h2]Fixat[/h2]
+[h3]Tangenter[/h3]
+[list]
+[*]Tryck på M en gång, så öppnas månen inte längre två gånger.
+[/list]
+
+[h2]Kända problem[/h2]
+[h3]Ljud[/h3]
+[list]
+[*]Pingviner nynnar fortfarande falskt: berätta vilken låt det var på discord.gg/KA3QFE3RSq.
+[/list]

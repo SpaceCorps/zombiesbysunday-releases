@@ -1,0 +1,167 @@
+{
+  "version": "9.9.9",
+  "date": "2000-02-29",
+  "title": {
+    "en": "The penguin post",
+    "sv": "Pingvinposten"
+  },
+  "intro": {
+    "en": "Penguins bring the mail now, and the moon has a door. All of it is made up, to show what comes out of a news folder.",
+    "sv": "Pingviner bär ut posten nu, och månen har en dörr. Allt är påhittat, för att visa vad som kommer ut ur en nyhetsmapp."
+  },
+  "sections": [
+    {
+      "kind": "big",
+      "heading": {
+        "en": "Highlights",
+        "sv": "Det viktigaste"
+      },
+      "areas": [
+        {
+          "area": "people",
+          "heading": {
+            "en": "People",
+            "sv": "Människor"
+          },
+          "lines": [
+            {
+              "en": "Penguins bring the mail on Thursdays and ask for one herring.",
+              "sv": "Pingviner bär ut posten på torsdagar och vill ha en sill för det."
+            }
+          ]
+        },
+        {
+          "area": "world",
+          "heading": {
+            "en": "World",
+            "sv": "Världen"
+          },
+          "lines": [
+            {
+              "en": "The moon has a door, and any umbrella opens it.",
+              "sv": "Månen har en dörr, och vilket paraply som helst öppnar den."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "new",
+      "heading": {
+        "en": "New",
+        "sv": "Nytt"
+      },
+      "areas": [
+        {
+          "area": "food",
+          "heading": {
+            "en": "Food",
+            "sv": "Mat"
+          },
+          "lines": [
+            {
+              "en": "A herring keeps for seven Thursdays if you sing to it.",
+              "sv": "En sill håller sig i sju torsdagar om du sjunger för den."
+            }
+          ]
+        },
+        {
+          "area": "bag",
+          "heading": {
+            "en": "Bag",
+            "sv": "Väskan"
+          },
+          "lines": [
+            {
+              "en": "The bag folds into a paper boat for two spoons.",
+              "sv": "Väskan går att vika till en pappersbåt för två skedar."
+            }
+          ]
+        },
+        {
+          "area": "phone",
+          "heading": {
+            "en": "Phone",
+            "sv": "Telefonen"
+          },
+          "lines": [
+            {
+              "en": "The phone shows the way to the moon, 24/7.",
+              "sv": "Telefonen visar vägen till månen, dygnet runt."
+            },
+            {
+              "en": "Press P to call the nearest penguin.",
+              "sv": "Tryck på P för att ringa till närmaste pingvin."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "better",
+      "heading": {
+        "en": "Better",
+        "sv": "Bättre"
+      },
+      "areas": [
+        {
+          "area": "speed",
+          "heading": {
+            "en": "Speed",
+            "sv": "Prestanda"
+          },
+          "lines": [
+            {
+              "en": "Letters arrive before they are written, even at 90 km/h.",
+              "sv": "Brev kommer fram innan de är skrivna, även i 90 km/h."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "fixed",
+      "heading": {
+        "en": "Fixed",
+        "sv": "Fixat"
+      },
+      "areas": [
+        {
+          "area": "keys",
+          "heading": {
+            "en": "Keys",
+            "sv": "Tangenter"
+          },
+          "lines": [
+            {
+              "en": "Press M once and the moon no longer opens twice.",
+              "sv": "Tryck på M en gång, så öppnas månen inte längre två gånger."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "known",
+      "heading": {
+        "en": "Known problems",
+        "sv": "Kända problem"
+      },
+      "areas": [
+        {
+          "area": "sound",
+          "heading": {
+            "en": "Sound",
+            "sv": "Ljud"
+          },
+          "lines": [
+            {
+              "en": "Penguins still hum out of tune: tell us which song it was at discord.gg/KA3QFE3RSq.",
+              "sv": "Pingviner nynnar fortfarande falskt: berätta vilken låt det var på discord.gg/KA3QFE3RSq."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

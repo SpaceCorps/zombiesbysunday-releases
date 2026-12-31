@@ -4,6 +4,7 @@ on:
     paths:
       - 'scripts/**'
       - 'tests/**'
+      - 'patch-notes/**'
       - 'release-manifest.schema.json'
       - '.github/workflows/**'
   push:
@@ -11,6 +12,7 @@ on:
     paths:
       - 'scripts/**'
       - 'tests/**'
+      - 'patch-notes/**'
       - 'release-manifest.schema.json'
       - '.github/workflows/**'
 permissions:
