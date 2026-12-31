@@ -7,6 +7,7 @@ from pathlib import Path
 ALLOWED = {'zombiesbysunday-windows-x64.exe', 'zombiesbysunday-windows-x64.msi'}
 TAG = re.compile(r'v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', re.ASCII)
 SHA256 = re.compile(r'[a-f0-9]{64}', re.ASCII)
+CHECKS = frozenset({'windows_sdk','native_tests','authenticode_signature','publisher_pin','standalone_install','standalone_launch','private_entitlement_delivery','refund_revocation'})
 
 def require(condition):
     if not condition:
@@ -31,17 +32,17 @@ def validate(directory, tag, approved_hash, metadata_only=False):
     require(path.is_file() and not path.is_symlink() and path.stat().st_size <= 8192)
     require(digest(path) == approved_hash)
     m = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique_pairs)
-    require(type(m) is dict and set(m) == {'schema_version','version','source_sha','installer','checks'})
-    require(type(m['schema_version']) is int and m['schema_version']==1)
+    require(type(m) is dict and set(m) == {'schema_version','version','provenance_sha256','installer','checks'})
+    require(type(m['schema_version']) is int and m['schema_version']==2)
     require(m['version']==tag[1:])
-    require(type(m['source_sha']) is str and re.fullmatch(r'[a-f0-9]{40}',m['source_sha']))
+    require(type(m['provenance_sha256']) is str and SHA256.fullmatch(m['provenance_sha256']))
     i=m['installer']
     require(type(i) is dict and set(i)=={'filename','sha256','bytes'})
     require(type(i['filename']) is str and i['filename'] in ALLOWED)
     require(type(i['sha256']) is str and SHA256.fullmatch(i['sha256']))
-    require(type(i['bytes']) is int and 0 < i['bytes'] <= 2147483648)
+    require(type(i['bytes']) is int and 0 < i['bytes'] <= 5 * 1024**3)
     c=m['checks']
-    require(type(c) is dict and set(c)=={'windows_sdk','native_tests','standalone_install','standalone_launch'} and all(v is True for v in c.values()))
+    require(type(c) is dict and set(c)==CHECKS and all(v is True for v in c.values()))
     if metadata_only:
         require({p.name for p in root.iterdir()}=={'release-manifest.json'})
         return i['filename']

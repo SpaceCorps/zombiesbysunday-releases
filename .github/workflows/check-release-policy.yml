@@ -1,0 +1,32 @@
+name: Validate release metadata policy
+on:
+  pull_request:
+    paths:
+      - 'scripts/**'
+      - 'tests/**'
+      - 'release-manifest.schema.json'
+      - '.github/workflows/**'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - 'tests/**'
+      - 'release-manifest.schema.json'
+      - '.github/workflows/**'
+permissions:
+  contents: read
+jobs:
+  static-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -v
+      - shell: pwsh
+        run: |
+          ./tests/test_release_policy.ps1
+          $tokens=$null; $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path scripts/verify_draft.ps1),[ref]$tokens,[ref]$errors)|Out-Null
+          if ($errors) { throw 'Release verification script syntax invalid' }
