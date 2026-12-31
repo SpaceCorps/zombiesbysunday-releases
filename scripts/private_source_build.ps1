@@ -81,6 +81,10 @@ function Fetch-WithScopedToken([string]$Repository,[string]$Revision,[string]$De
     finally { Remove-Item Env:GIT_CONFIG_COUNT,Env:GIT_CONFIG_KEY_0,Env:GIT_CONFIG_VALUE_0,Env:SOURCE_READ_TOKEN -ErrorAction SilentlyContinue }
 }
 function Invoke-PrivateProducer([string]$ProducerPhase,[switch]$MoveArt) {
+    $actual=git -C $source rev-parse HEAD
+    if ($LASTEXITCODE -ne 0 -or $actual -cne $env:SOURCE_SHA) { throw 'Private producer revision changed' }
+    $dirty=git -C $source status --porcelain --untracked-files=all
+    if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Private producer checkout changed' }
     $script=Join-Path $source 'scripts/release/build_windows_candidate.ps1'
     if (!(Test-Path -LiteralPath $script -PathType Leaf)) { throw 'Approved release packager not in source revision' }
     try {
