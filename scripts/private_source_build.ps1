@@ -1,7 +1,8 @@
 #Requires -Version 7.2
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('Fetch','Build','Upload','Check')][string]$Phase)
+param([Parameter(Mandatory)][ValidateSet('FetchSource','Compile','FetchArt','Attach','Pack','Upload','Check')][string]$Phase)
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'private_source_policy.ps1')
 function Assert-ApprovedRefs {
     if ($env:SOURCE_BUILD_ENABLED -cne 'true' -or $env:PRIVATE_UPLOAD_ENABLED -cne 'true') { throw 'Private build or private upload not enabled' }
     foreach ($sha in @($env:SOURCE_SHA,$env:ART_SHA,$env:APPROVED_SOURCE_SHA,$env:APPROVED_ART_SHA)) {
@@ -12,17 +13,17 @@ function Assert-ApprovedRefs {
         if ($bytes -cnotmatch '^[1-9][0-9]{0,11}$') { throw 'Approved tracked checkout size required' }
     }
 }
-function Assert-DiskBudget([long]$Available) {
-    # Conservative reserve for git objects + checkout, staged runtime files, one ZIP and Rust/SDK build.
-    $required=4*[long]$env:APPROVED_RUNTIME_ART_BYTES+2*[long]$env:APPROVED_SOURCE_BYTES+12GB
-    if ($Available -lt $required) { throw 'Insufficient disk for measured private checkout and candidate build; do not activate this runner' }
+function Get-ApprovedBudget {
+    Get-ReleasePhaseBudget ([long]$env:APPROVED_SOURCE_BYTES) ([long]$env:APPROVED_RUNTIME_ART_BYTES)
 }
-if ($Phase -eq 'Check') { Assert-ApprovedRefs; if ($env:FIXTURE_FREE_BYTES) { Assert-DiskBudget ([long]$env:FIXTURE_FREE_BYTES) }; return }
+if ($Phase -eq 'Check') { Assert-ApprovedRefs; if ($env:FIXTURE_FREE_BYTES) { Assert-AvailableCapacity ([long]$env:FIXTURE_FREE_BYTES) (Get-ApprovedBudget).peak }; return }
 if ($env:GITHUB_REPOSITORY -cne 'SpaceCorps/zombiesbysunday-releases' -or $env:GITHUB_REF -cne 'refs/heads/main' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted') { throw 'Unexpected execution environment' }
 $dir=Join-Path $env:RUNNER_TEMP 'private-windows-candidate'
 $source=Join-Path $dir 'game'
 $art=Join-Path $dir 'art'
 $archive=Join-Path $dir 'candidate.zip'
+$state=Join-Path $dir 'build-state'
+$stage=Join-Path $state 'stage'
 function Assert-TrackedBytes([string]$Checkout,[long]$Approved,[string[]]$Paths=@()) {
     $args=@('-C',$Checkout,'ls-tree','-r','-l','HEAD')
     if ($Paths.Count -gt 0) { $args+=@('--')+$Paths }
@@ -62,44 +63,90 @@ function Fetch-Exact([string]$Repository,[string]$Revision,[string]$Destination,
     if ($LASTEXITCODE -ne 0 -or $actual -cne $Revision) { throw 'Pinned checkout hash mismatch' }
     if ($RuntimeArtOnly -and (Test-Path -LiteralPath (Join-Path $Destination 'sources'))) { throw 'Unexpected authoring source checkout' }
 }
+function Get-FreeBytes {
+    ([IO.DriveInfo]::new([IO.Path]::GetPathRoot($env:RUNNER_TEMP))).AvailableFreeSpace
+}
+function Assert-JobOwned {
+    Assert-OwnedReleaseRoot $dir $env:RUNNER_TEMP $env:GITHUB_RUN_ID $env:GITHUB_RUN_ATTEMPT $env:SOURCE_SHA $env:ART_SHA | Out-Null
+}
+function Remove-JobChild([string]$Child) {
+    Remove-OwnedReleaseChild $dir $env:RUNNER_TEMP $env:GITHUB_RUN_ID $env:GITHUB_RUN_ATTEMPT $env:SOURCE_SHA $env:ART_SHA $Child
+}
+function Fetch-WithScopedToken([string]$Repository,[string]$Revision,[string]$Destination,[switch]$RuntimeArtOnly) {
+    if ([string]::IsNullOrWhiteSpace($env:SOURCE_READ_TOKEN)) { throw 'Scoped source-read credential unavailable' }
+    $env:GIT_TERMINAL_PROMPT='0';$env:GIT_LFS_SKIP_SMUDGE='1'
+    $env:GIT_CONFIG_COUNT='1';$env:GIT_CONFIG_KEY_0='http.https://github.com/.extraheader'
+    $env:GIT_CONFIG_VALUE_0='Authorization: Basic '+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('x-access-token:'+$env:SOURCE_READ_TOKEN))
+    try { Fetch-Exact $Repository $Revision $Destination -RuntimeArtOnly:$RuntimeArtOnly }
+    finally { Remove-Item Env:GIT_CONFIG_COUNT,Env:GIT_CONFIG_KEY_0,Env:GIT_CONFIG_VALUE_0,Env:SOURCE_READ_TOKEN -ErrorAction SilentlyContinue }
+}
+function Invoke-PrivateProducer([string]$ProducerPhase,[switch]$MoveArt) {
+    $script=Join-Path $source 'scripts/release/build_windows_candidate.ps1'
+    if (!(Test-Path -LiteralPath $script -PathType Leaf)) { throw 'Approved release packager not in source revision' }
+    try {
+        & $script -Phase $ProducerPhase -ArtRoot $art -OutputZip $archive -StateRoot $state -SourceSha $env:SOURCE_SHA -ArtSha $env:ART_SHA -MoveArt:$MoveArt *> (Join-Path $dir ('private-'+$ProducerPhase+'.log'))
+    } catch { throw 'Private candidate phase failed; inspect privately on a trusted Windows producer' }
+}
+function Measure-StageBytes {
+    if (!(Test-Path -LiteralPath $stage -PathType Container)) { throw 'Missing staged runtime' }
+    if (Get-ChildItem -LiteralPath $stage -Force -Recurse -Attributes ReparsePoint | Select-Object -First 1) { throw 'Staged runtime contains a reparse point' }
+    $size=(Get-ChildItem -LiteralPath $stage -Force -Recurse -File | Measure-Object -Property Length -Sum).Sum
+    return [long]$size
+}
 switch ($Phase) {
-    Fetch {
+    FetchSource {
         Assert-ApprovedRefs
-        $drive=[IO.DriveInfo]::new([IO.Path]::GetPathRoot($env:RUNNER_TEMP))
-        Assert-DiskBudget $drive.AvailableFreeSpace
-        if ([string]::IsNullOrWhiteSpace($env:SOURCE_READ_TOKEN)) { throw 'Scoped source-read credential unavailable' }
+        Assert-AvailableCapacity (Get-FreeBytes) (Get-ApprovedBudget).peak
         if (Test-Path -LiteralPath $dir) { throw 'Candidate workspace already exists' }
         New-Item -ItemType Directory -Path $dir | Out-Null
-        $env:GIT_TERMINAL_PROMPT='0'
-        $env:GIT_LFS_SKIP_SMUDGE='1'
-        # Process-only header. No credentials in URL, config, git remote, output or subsequent step.
-        $env:GIT_CONFIG_COUNT='1'
-        $env:GIT_CONFIG_KEY_0='http.https://github.com/.extraheader'
-        $env:GIT_CONFIG_VALUE_0='Authorization: Basic '+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('x-access-token:'+$env:SOURCE_READ_TOKEN))
-        try {
-            Fetch-Exact 'SpaceCorps/outbreak' $env:SOURCE_SHA $source
-            Fetch-Exact 'SpaceCorps/outbreak-art' $env:ART_SHA $art -RuntimeArtOnly
-            Assert-TrackedBytes $source ([long]$env:APPROVED_SOURCE_BYTES)
-            Assert-TrackedBytes $art ([long]$env:APPROVED_RUNTIME_ART_BYTES) @('models','surfaces','decals','sounds')
-        } finally {
-            Remove-Item Env:GIT_CONFIG_COUNT,Env:GIT_CONFIG_KEY_0,Env:GIT_CONFIG_VALUE_0,Env:SOURCE_READ_TOKEN -ErrorAction SilentlyContinue
-        }
-        Write-Output 'Approved private revisions checked out.'
+        $marker=[ordered]@{run_id=$env:GITHUB_RUN_ID;attempt=$env:GITHUB_RUN_ATTEMPT;source_sha=$env:SOURCE_SHA;art_sha=$env:ART_SHA}
+        [IO.File]::WriteAllText((Join-Path $dir 'owned-job.json'),($marker|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
+        Assert-JobOwned
+        Fetch-WithScopedToken 'SpaceCorps/outbreak' $env:SOURCE_SHA $source
+        Assert-TrackedBytes $source ([long]$env:APPROVED_SOURCE_BYTES)
+        Write-Output 'Approved private source revision checked out; art not fetched.'
     }
-    Build {
-        if ($env:SOURCE_SHA -cnotmatch '^[a-f0-9]{40}$' -or $env:ART_SHA -cnotmatch '^[a-f0-9]{40}$') { throw 'Invalid revision' }
-        if (Test-Path -LiteralPath $archive) { throw 'Candidate already exists' }
-        $script=Join-Path $source 'scripts/release/build_windows_candidate.ps1'
-        if (!(Test-Path -LiteralPath $script -PathType Leaf)) { throw 'Approved release packager not in source revision' }
-        # The private packager performs SDK verification, native tests, build and standalone smoke.
-        # All diagnostics stay on this ephemeral runner, including errors.
-        try {
-            & $script -ArtRoot $art -OutputZip $archive -SourceSha $env:SOURCE_SHA -ArtSha $env:ART_SHA *> (Join-Path $dir 'private-build.log')
-        } catch { throw 'Private candidate build/test/package failed; inspect privately on a trusted Windows producer' }
+    Compile {
+        Assert-JobOwned
+        # All caches are job-owned, on the same temp volume; no global or shared target can be discarded.
+        $env:CARGO_TARGET_DIR=Join-Path $dir 'cargo-target';$env:CARGO_HOME=Join-Path $dir 'cargo-home'
+        $env:CARGO_INCREMENTAL='0';$env:CARGO_PROFILE_OB_DEV_DEBUG='0';$env:CARGO_PROFILE_OB_DEV_INCREMENTAL='false';$env:CARGO_PROFILE_OB_RELEASE_DEBUG='0'
+        $env:CARGO_BUILD_JOBS='4'
+        Remove-Item Env:SPACE3D_SDK,Env:OUTBREAK_ART,Env:OUTBREAK_BEASTS,Env:OUTBREAK_HANDWORK -ErrorAction SilentlyContinue
+        Invoke-PrivateProducer 'Compile'
+        Invoke-PrivateProducer 'VerifyRuntime'
+        if ((Measure-StageBytes) -gt 512MB) { throw 'Runtime exceeds preapproved size allowance' }
+        foreach ($child in @('cargo-target','cargo-home','space3d')) { Remove-JobChild $child }
+        Write-Output 'Private SDK/client checks completed; verified runtime retained, owned build caches discarded.'
+    }
+    FetchArt {
+        Assert-ApprovedRefs;Assert-JobOwned
+        Invoke-PrivateProducer 'VerifyRuntime'
+        Assert-AvailableCapacity (Get-FreeBytes) (Get-ApprovedBudget).fetch_art_free
+        Fetch-WithScopedToken 'SpaceCorps/outbreak-art' $env:ART_SHA $art -RuntimeArtOnly
+        Assert-TrackedBytes $art ([long]$env:APPROVED_RUNTIME_ART_BYTES) @('models','surfaces','decals','sounds')
+        Write-Output 'Approved runtime-only art checked out after build cleanup.'
+    }
+    Attach {
+        Assert-JobOwned
+        Invoke-PrivateProducer 'Attach' -MoveArt
+        Invoke-PrivateProducer 'VerifyRuntime'
+        foreach ($folder in @('models','surfaces','decals','sounds')) {
+            if (!(Test-Path -LiteralPath (Join-Path (Join-Path $stage 'assets') $folder) -PathType Container) -or (Test-Path -LiteralPath (Join-Path $art $folder))) { throw 'Runtime-only directory rename was not completed' }
+        }
+        if (!(Test-Path -LiteralPath (Join-Path $state 'art-receipt.json') -PathType Leaf)) { throw 'Missing art attachment receipt' }
+        Remove-JobChild 'art'
+        Write-Output 'Runtime art moved once into stage; owned art checkout and git objects discarded.'
+    }
+    Pack {
+        Assert-JobOwned
+        Assert-AvailableCapacity (Get-FreeBytes) ([long][Math]::Ceiling(1.02*(Measure-StageBytes))+512MB)
+        Invoke-PrivateProducer 'Pack'
         if (!(Test-Path -LiteralPath $archive -PathType Leaf)) { throw 'Private candidate not produced' }
-        Write-Output 'Private candidate built and package checks completed.'
+        Write-Output 'Private candidate packaged; no public artifact.'
     }
     Upload {
+        Assert-JobOwned
         if ($env:PRIVATE_UPLOAD_ENABLED -cne 'true') { throw 'Private upload disabled' }
         if ([string]::IsNullOrWhiteSpace($env:PRIVATE_UPLOAD_HOST) -or [string]::IsNullOrWhiteSpace($env:PRIVATE_UPLOAD_PATH) -or [string]::IsNullOrWhiteSpace($env:PRIVATE_UPLOAD_URL)) { throw 'Approved private storage not configured' }
         try { $uri=[Uri]$env:PRIVATE_UPLOAD_URL } catch { throw 'Invalid upload destination' }
