@@ -5,21 +5,22 @@
   "required": [
     "schema_version",
     "version",
-    "source_sha",
+    "provenance_sha256",
     "installer",
     "checks"
   ],
   "properties": {
     "schema_version": {
-      "const": 1
+      "const": 2
     },
     "version": {
       "type": "string",
       "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
     },
-    "source_sha": {
+    "provenance_sha256": {
       "type": "string",
-      "pattern": "^[a-f0-9]{40}$"
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "SHA-256 of the separately approved private provenance/acceptance receipt; no private commit IDs in public metadata."
     },
     "installer": {
       "type": "object",
@@ -43,7 +44,7 @@
         "bytes": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 2147483648
+          "maximum": 5368709120
         }
       }
     },
@@ -53,8 +54,12 @@
       "required": [
         "windows_sdk",
         "native_tests",
+        "authenticode_signature",
+        "publisher_pin",
         "standalone_install",
-        "standalone_launch"
+        "standalone_launch",
+        "private_entitlement_delivery",
+        "refund_revocation"
       ],
       "properties": {
         "windows_sdk": {
@@ -63,10 +68,22 @@
         "native_tests": {
           "const": true
         },
+        "authenticode_signature": {
+          "const": true
+        },
+        "publisher_pin": {
+          "const": true
+        },
         "standalone_install": {
           "const": true
         },
         "standalone_launch": {
+          "const": true
+        },
+        "private_entitlement_delivery": {
+          "const": true
+        },
+        "refund_revocation": {
           "const": true
         }
       }
