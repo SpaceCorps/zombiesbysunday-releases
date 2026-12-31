@@ -10,3 +10,8 @@ function Get-MetadataAssetIdentity([object]$Release,[string]$Tag,[string]$Approv
     # Identity and timestamp change if an asset is replaced after the independent review.
     return [string]::Join('|',@([string]$asset.id,[string]$asset.size,[string]$asset.updatedAt,[string]$asset.digest))
 }
+# The release text has to be patch-notes/VERSION/notes.md of main. GitHub's edit form changes line ends and the last one; nothing else may differ.
+function Assert-ReleaseText([object]$Release,[string]$Notes) {
+    $texts=@(@([string]$Release.body,$Notes)|ForEach-Object {$_.Replace("`r`n","`n").TrimEnd("`n")})
+    if ([string]::IsNullOrWhiteSpace($texts[1]) -or ![string]::Equals($texts[0],$texts[1],[StringComparison]::Ordinal)) { throw 'Release text is not the reviewed patch notes of this version' }
+}

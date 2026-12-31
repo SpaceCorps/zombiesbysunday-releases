@@ -1,6 +1,6 @@
 # Zombies by Sunday release distribution
 
-The game is in development. See https://zombiesbysunday.com/. This public repository contains only public release metadata and workflow tooling. It is not a paid-game download endpoint.
+The game is in development. See https://zombiesbysunday.com/. This public repository contains only public release metadata, patch notes and workflow tooling. It is not a paid-game download endpoint.
 
 ## Paid release boundary
 
@@ -11,11 +11,24 @@ A signed build and standalone test must happen in a trusted, authorized producer
 ## Metadata-only publication (disabled)
 
 1. Separately approve the signed paid artifact and its private delivery, and review the public manifest against release-manifest.schema.json. Calculate the SHA-256 independently. Never upload the binary here.
-2. Create a draft release tag vMAJOR.MINOR.PATCH with **exactly one** asset, release-manifest.json. Do not include an installer or release archive. No private source/art identifiers, object URLs, credentials or logs belong in the public document. If any private receipt or acceptance gate is unavailable, do not produce schema 2 metadata.
+2. Give the draft release vMAJOR.MINOR.PATCH that holds the patch notes (see below) **exactly one** asset, release-manifest.json. Do not include an installer or release archive. No private source/art identifiers, object URLs, credentials or logs belong in the public document. If any private receipt or acceptance gate is unavailable, do not produce schema 2 metadata.
 3. Run **Verify paid release metadata** manually on main with the tag and approved manifest SHA-256. It rejects a binary or extra asset.
 4. To publish metadata, use a protected release-publication environment with designated required reviewers, prevention of self-review if available, branch restriction to main and branch protection. Verify protections before setting its ENABLE_PUBLICATION=true variable. If required reviewers are unavailable, leave automated publication disabled. After explicit approval, trigger **Publish approved release metadata** with the independently approved tag/digest. It verifies metadata and rechecks the draft asset identity immediately before publication; remove enablement afterward. GitHub does not provide an atomic compare-and-publish operation for release assets: restrict write access and suspend concurrent draft edits during approval/publication. Never claim these checks authorize releasing paid binaries.
 
 No credential, environment approval, actual release or sale is enabled by this initial tooling. The standalone executable and signing key never touch public release assets. The existing SpaceCorps/play pattern builds a public/free product, and is not a paid entitlement delivery precedent.
+
+## Patch notes
+
+Every release has patch notes, and none is published without them. Whoever makes a change writes its line in the private game repository, in English and Swedish: `KIND | AREA | English sentence. | Swedish sentence.` in `news/next/NAME.txt`, one file for each piece of work. The kinds and areas stand in scripts/patch_notes.py, a made-up example in tests/news-example, and what comes out of it in tests/notes-example. No workflow fetches the lines: the notes are made on the trusted PC and reviewed here.
+
+1. A release moves the lines to `news/VERSION`. On the trusted PC, `python scripts/patch_notes.py make --news GAME/news/VERSION --version VERSION --date YYYY-MM-DD --out patch-notes` checks them and writes `patch-notes/VERSION/`.
+2. Open a pull request with that folder. **A branch here is public as soon as it is pushed**: wait until the owner has approved showing that version.
+3. After the merge, run **Draft patch notes** on main with the version. It checks the folder again and makes or renews the draft release vVERSION with notes.md as its text. It never publishes and never touches an asset.
+4. Add the approved manifest and go on as above. Verification and publication refuse a release whose text is not exactly notes.md of its version in main. To change a word, change the line and make the notes again; do not edit the draft.
+
+What `make` and `check` refuse, by file and line: an unknown kind or area, a missing translation, more than 180 characters, no end mark, the same sentence twice, no title, no big line or more than six, links to other sites, markup, @names, paths, files, commit and build numbers and words like "commit". `make` also refuses every word in `news/forbidden_words.txt` of the game repository, and does nothing without that list; it is private, never copy it here. Whether a sentence is true, only a reader can say.
+
+By hand, once the release is out: steam-en.txt and steam-sv.txt go into the event editor of Steamworks, which has a field each for title, summary and text in every language, and discord.txt goes into the news channel. notes.json is for the website and the game.
 
 ## Tests
 

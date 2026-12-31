@@ -3,11 +3,16 @@ $ErrorActionPreference = 'Stop'
 if ($env:RELEASE_TAG -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' -or $env:RELEASE_TAG.Length -gt 64) { throw 'Invalid release tag' }
 if ($env:MANIFEST_SHA256 -cnotmatch '^[a-f0-9]{64}$') { throw 'Invalid approved manifest digest' }
 if ($env:GITHUB_REPOSITORY -cne 'SpaceCorps/zombiesbysunday-releases' -or $env:GITHUB_REF -cne 'refs/heads/main' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted') { throw 'Unexpected execution environment' }
+$notes=Join-Path (Split-Path $PSScriptRoot -Parent) ('patch-notes/'+$env:RELEASE_TAG.Substring(1)+'/notes.md')
+if (!(Test-Path -LiteralPath $notes -PathType Leaf)) { throw 'No reviewed patch notes for this version' }
+[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false) # gh writes UTF-8
 # GitHub metadata and raw tools output are not printed.
 function Read-DraftAssetIdentity {
-    $releaseJson=gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json isDraft,tagName,assets 2>$null
+    $releaseJson=gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json isDraft,tagName,assets,body 2>$null
     if ($LASTEXITCODE -ne 0) { throw 'Cannot access draft candidate' }
-    Get-MetadataAssetIdentity ($releaseJson|ConvertFrom-Json) $env:RELEASE_TAG $env:MANIFEST_SHA256
+    $release=$releaseJson|ConvertFrom-Json
+    Assert-ReleaseText $release ([IO.File]::ReadAllText($notes))
+    Get-MetadataAssetIdentity $release $env:RELEASE_TAG $env:MANIFEST_SHA256
 }
 $identity=Read-DraftAssetIdentity
 $dir=Join-Path $env:RUNNER_TEMP ('candidate-'+[guid]::NewGuid().ToString('N'))
