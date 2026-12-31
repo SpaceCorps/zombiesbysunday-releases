@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "version",
+    "source_sha",
+    "installer",
+    "checks"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "source_sha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "installer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "filename",
+        "sha256",
+        "bytes"
+      ],
+      "properties": {
+        "filename": {
+          "enum": [
+            "zombiesbysunday-windows-x64.exe",
+            "zombiesbysunday-windows-x64.msi"
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483648
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "windows_sdk",
+        "native_tests",
+        "standalone_install",
+        "standalone_launch"
+      ],
+      "properties": {
+        "windows_sdk": {
+          "const": true
+        },
+        "native_tests": {
+          "const": true
+        },
+        "standalone_install": {
+          "const": true
+        },
+        "standalone_launch": {
+          "const": true
+        }
+      }
+    }
+  }
+}
