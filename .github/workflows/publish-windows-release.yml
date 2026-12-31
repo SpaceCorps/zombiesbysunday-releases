@@ -1,0 +1,41 @@
+name: Publish approved Windows release
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing approved draft release tag
+        required: true
+        type: string
+      manifest_sha256:
+        description: Independently approved SHA-256 of release-manifest.json
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: release-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'SpaceCorps/zombiesbysunday-releases' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    environment: release-publication
+    permissions:
+      contents: write
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Enforce enablement and reverify before publication
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
+          RELEASE_SIGNER_SHA256: ${{ vars.RELEASE_SIGNER_SHA256 }}
+          ENABLE_PUBLICATION: ${{ vars.ENABLE_PUBLICATION }}
+          PUBLISH_CANDIDATE: 'true'
+        run: |
+          if ($env:ENABLE_PUBLICATION -cne 'true') { throw 'Publication disabled' }
+          ./scripts/verify_draft.ps1
