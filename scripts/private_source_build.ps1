@@ -8,27 +8,65 @@ function Assert-ApprovedRefs {
         if ($sha -cnotmatch '^[a-f0-9]{40}$') { throw 'Expected immutable approved revision' }
     }
     if ($env:SOURCE_SHA -cne $env:APPROVED_SOURCE_SHA -or $env:ART_SHA -cne $env:APPROVED_ART_SHA) { throw 'Unapproved revision' }
+    foreach ($bytes in @($env:APPROVED_RUNTIME_ART_BYTES,$env:APPROVED_SOURCE_BYTES)) {
+        if ($bytes -cnotmatch '^[1-9][0-9]{0,11}$') { throw 'Approved tracked checkout size required' }
+    }
 }
-if ($Phase -eq 'Check') { Assert-ApprovedRefs; return }
+function Assert-DiskBudget([long]$Available) {
+    # Conservative reserve for git objects + checkout, staged runtime files, one ZIP and Rust/SDK build.
+    $required=4*[long]$env:APPROVED_RUNTIME_ART_BYTES+2*[long]$env:APPROVED_SOURCE_BYTES+12GB
+    if ($Available -lt $required) { throw 'Insufficient disk for measured private checkout and candidate build; do not activate this runner' }
+}
+if ($Phase -eq 'Check') { Assert-ApprovedRefs; if ($env:FIXTURE_FREE_BYTES) { Assert-DiskBudget ([long]$env:FIXTURE_FREE_BYTES) }; return }
 if ($env:GITHUB_REPOSITORY -cne 'SpaceCorps/zombiesbysunday-releases' -or $env:GITHUB_REF -cne 'refs/heads/main' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted') { throw 'Unexpected execution environment' }
 $dir=Join-Path $env:RUNNER_TEMP 'private-windows-candidate'
 $source=Join-Path $dir 'game'
 $art=Join-Path $dir 'art'
 $archive=Join-Path $dir 'candidate.zip'
-function Fetch-Exact([string]$Repository,[string]$Revision,[string]$Destination) {
+function Assert-TrackedBytes([string]$Checkout,[long]$Approved,[string[]]$Paths=@()) {
+    $args=@('-C',$Checkout,'ls-tree','-r','-l','HEAD')
+    if ($Paths.Count -gt 0) { $args+=@('--')+$Paths }
+    $entries=git @args
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot measure exact tracked checkout' }
+    $bytes=[long]0
+    foreach ($entry in $entries) {
+        if ($entry -cnotmatch '^\d+ blob [a-f0-9]+\s+(\d+)\s') { throw 'Unsupported non-blob checkout entry' }
+        $bytes += [long]$Matches[1]
+    }
+    if ($bytes -ne $Approved) { throw 'Approved tracked checkout size differs; require renewed independent approval' }
+}
+function Fetch-Exact([string]$Repository,[string]$Revision,[string]$Destination,[switch]$RuntimeArtOnly) {
     if ($Repository -cnotin @('SpaceCorps/outbreak','SpaceCorps/outbreak-art') -or $Revision -cnotmatch '^[a-f0-9]{40}$') { throw 'Unexpected repository or ref' }
     git init --quiet $Destination *> $null
     if ($LASTEXITCODE -ne 0) { throw 'Checkout initialization failed' }
-    git -C $Destination -c credential.helper= -c core.hooksPath=NUL fetch --quiet --depth=1 --no-tags "https://github.com/$Repository.git" $Revision *> $null
-    if ($LASTEXITCODE -ne 0) { throw 'Pinned source fetch failed' }
+    if ($RuntimeArtOnly) {
+        if ($Repository -cne 'SpaceCorps/outbreak-art') { throw 'Unexpected sparse checkout target' }
+        # Only the four runtime asset trees are materialized. GitHub supports partial clone; no authoring sources in the worktree.
+        git -C $Destination remote add origin "https://github.com/$Repository.git" *> $null
+        if ($LASTEXITCODE -ne 0) { throw 'Art remote initialization failed' }
+        git -C $Destination config remote.origin.promisor true
+        if ($LASTEXITCODE -ne 0) { throw 'Art partial checkout setup failed' }
+        git -C $Destination config remote.origin.partialclonefilter blob:none
+        if ($LASTEXITCODE -ne 0) { throw 'Art partial checkout setup failed' }
+        git -C $Destination -c credential.helper= -c core.hooksPath=NUL fetch --quiet --depth=1 --no-tags --filter=blob:none origin $Revision *> $null
+        if ($LASTEXITCODE -ne 0) { throw 'Pinned art fetch failed' }
+        git -C $Destination sparse-checkout set --no-cone /models/ /surfaces/ /decals/ /sounds/ *> $null
+        if ($LASTEXITCODE -ne 0) { throw 'Runtime-only art selection failed' }
+    } else {
+        git -C $Destination -c credential.helper= -c core.hooksPath=NUL fetch --quiet --depth=1 --no-tags "https://github.com/$Repository.git" $Revision *> $null
+        if ($LASTEXITCODE -ne 0) { throw 'Pinned source fetch failed' }
+    }
     git -C $Destination -c core.hooksPath=NUL checkout --quiet --detach FETCH_HEAD *> $null
     if ($LASTEXITCODE -ne 0) { throw 'Pinned checkout failed' }
     $actual=(git -C $Destination rev-parse HEAD 2>$null)
     if ($LASTEXITCODE -ne 0 -or $actual -cne $Revision) { throw 'Pinned checkout hash mismatch' }
+    if ($RuntimeArtOnly -and (Test-Path -LiteralPath (Join-Path $Destination 'sources'))) { throw 'Unexpected authoring source checkout' }
 }
 switch ($Phase) {
     Fetch {
         Assert-ApprovedRefs
+        $drive=[IO.DriveInfo]::new([IO.Path]::GetPathRoot($env:RUNNER_TEMP))
+        Assert-DiskBudget $drive.AvailableFreeSpace
         if ([string]::IsNullOrWhiteSpace($env:SOURCE_READ_TOKEN)) { throw 'Scoped source-read credential unavailable' }
         if (Test-Path -LiteralPath $dir) { throw 'Candidate workspace already exists' }
         New-Item -ItemType Directory -Path $dir | Out-Null
@@ -40,7 +78,9 @@ switch ($Phase) {
         $env:GIT_CONFIG_VALUE_0='Authorization: Basic '+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('x-access-token:'+$env:SOURCE_READ_TOKEN))
         try {
             Fetch-Exact 'SpaceCorps/outbreak' $env:SOURCE_SHA $source
-            Fetch-Exact 'SpaceCorps/outbreak-art' $env:ART_SHA $art
+            Fetch-Exact 'SpaceCorps/outbreak-art' $env:ART_SHA $art -RuntimeArtOnly
+            Assert-TrackedBytes $source ([long]$env:APPROVED_SOURCE_BYTES)
+            Assert-TrackedBytes $art ([long]$env:APPROVED_RUNTIME_ART_BYTES) @('models','surfaces','decals','sounds')
         } finally {
             Remove-Item Env:GIT_CONFIG_COUNT,Env:GIT_CONFIG_KEY_0,Env:GIT_CONFIG_VALUE_0,Env:SOURCE_READ_TOKEN -ErrorAction SilentlyContinue
         }

@@ -34,6 +34,8 @@ jobs:
           ART_SHA: ${{ inputs.art_sha }}
           APPROVED_SOURCE_SHA: ${{ vars.APPROVED_SOURCE_SHA }}
           APPROVED_ART_SHA: ${{ vars.APPROVED_ART_SHA }}
+          APPROVED_RUNTIME_ART_BYTES: ${{ vars.APPROVED_RUNTIME_ART_BYTES }}
+          APPROVED_SOURCE_BYTES: ${{ vars.APPROVED_SOURCE_BYTES }}
           SOURCE_READ_TOKEN: ${{ secrets.SOURCE_READ_TOKEN }}
         run: ./scripts/private_source_build.ps1 -Phase Fetch
       - name: Build, test and package the candidate with private diagnostics
