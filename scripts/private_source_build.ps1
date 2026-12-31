@@ -107,7 +107,8 @@ switch ($Phase) {
         Write-Output 'Approved private source revision checked out; art not fetched.'
     }
     Compile {
-        Assert-JobOwned
+        Assert-ApprovedRefs;Assert-JobOwned
+        Assert-AvailableCapacity (Get-FreeBytes) (13GB)
         # All caches are job-owned, on the same temp volume; no global or shared target can be discarded.
         $env:CARGO_TARGET_DIR=Join-Path $dir 'cargo-target';$env:CARGO_HOME=Join-Path $dir 'cargo-home'
         $env:CARGO_INCREMENTAL='0';$env:CARGO_PROFILE_OB_DEV_DEBUG='0';$env:CARGO_PROFILE_OB_DEV_INCREMENTAL='false';$env:CARGO_PROFILE_OB_RELEASE_DEBUG='0'
