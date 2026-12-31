@@ -15,9 +15,9 @@ class Candidate(unittest.TestCase):
         self.name='zombiesbysunday-windows-x64.exe'
         self.binary=self.root/self.name
         self.binary.write_bytes(b'fake fixture, not a game or executable')
-        self.m={'schema_version':1,'version':'0.1.0','source_sha':'a'*40,
+        self.m={'schema_version':2,'version':'0.1.0','provenance_sha256':'a'*64,
           'installer':{'filename':self.name,'sha256':v.digest(self.binary),'bytes':self.binary.stat().st_size},
-          'checks':dict.fromkeys(['windows_sdk','native_tests','standalone_install','standalone_launch'],True)}
+          'checks':dict.fromkeys(v.CHECKS,True)}
     def tearDown(self):
         self.temp.cleanup()
     def write(self):
@@ -39,8 +39,20 @@ class Candidate(unittest.TestCase):
         approved=self.write();self.binary.write_bytes(b'changed');self.reject(digest=approved)
     def test_bad_tag(self):
         self.reject(tag='../v0.1.0')
-    def test_bad_source(self):
-        self.m['source_sha']='main';self.reject()
+    def test_bad_provenance(self):
+        self.m['provenance_sha256']='main';self.reject()
+    def test_private_source_id_forbidden(self):
+        self.m['source_sha']='a'*40;self.reject()
+    def test_private_art_id_forbidden(self):
+        self.m['art_sha']='b'*40;self.reject()
+    def test_previous_schema_rejected(self):
+        self.m['schema_version']=1;self.reject()
+    def test_each_gate_required_and_true(self):
+        for gate in v.CHECKS:
+            with self.subTest(gate=gate):
+                self.m['checks'][gate]=False;self.reject();self.m['checks'][gate]=1;self.reject();del self.m['checks'][gate];self.reject();self.m['checks'][gate]=True
+    def test_schema_parity(self):
+        schema=json.loads((Path(__file__).parents[1]/'release-manifest.schema.json').read_text(encoding='utf-8'));self.assertEqual(set(schema['properties']['checks']['required']),v.CHECKS);self.assertEqual(set(schema['required']),set(self.m))
     def test_no_test_gate(self):
         self.m['checks']['windows_sdk']=False;self.reject()
     def test_extra_file(self):
