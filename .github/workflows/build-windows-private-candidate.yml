@@ -1,0 +1,52 @@
+name: Build private Windows release candidate
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Independently approved immutable private game commit
+        required: true
+        type: string
+      art_sha:
+        description: Independently approved immutable private art commit
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: private-windows-release-candidate
+  cancel-in-progress: false
+jobs:
+  candidate:
+    if: github.repository == 'SpaceCorps/zombiesbysunday-releases' && github.ref == 'refs/heads/main'
+    environment: private-source-build
+    runs-on: windows-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Validate exact approved revisions and prepare isolated checkout
+        shell: pwsh
+        env:
+          SOURCE_BUILD_ENABLED: ${{ vars.SOURCE_BUILD_ENABLED }}
+          PRIVATE_UPLOAD_ENABLED: ${{ vars.PRIVATE_UPLOAD_ENABLED }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          ART_SHA: ${{ inputs.art_sha }}
+          APPROVED_SOURCE_SHA: ${{ vars.APPROVED_SOURCE_SHA }}
+          APPROVED_ART_SHA: ${{ vars.APPROVED_ART_SHA }}
+          SOURCE_READ_TOKEN: ${{ secrets.SOURCE_READ_TOKEN }}
+        run: ./scripts/private_source_build.ps1 -Phase Fetch
+      - name: Build, test and package the candidate with private diagnostics
+        shell: pwsh
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          ART_SHA: ${{ inputs.art_sha }}
+        run: ./scripts/private_source_build.ps1 -Phase Build
+      - name: Transfer candidate only to approved private storage
+        shell: pwsh
+        env:
+          PRIVATE_UPLOAD_ENABLED: ${{ vars.PRIVATE_UPLOAD_ENABLED }}
+          PRIVATE_UPLOAD_HOST: ${{ vars.PRIVATE_UPLOAD_HOST }}
+          PRIVATE_UPLOAD_PATH: ${{ vars.PRIVATE_UPLOAD_PATH }}
+          PRIVATE_UPLOAD_URL: ${{ secrets.PRIVATE_UPLOAD_URL }}
+        run: ./scripts/private_source_build.ps1 -Phase Upload
