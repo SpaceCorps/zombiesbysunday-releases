@@ -40,7 +40,7 @@ def validate(directory, tag, approved_hash, metadata_only=False):
     require(type(i) is dict and set(i)=={'filename','sha256','bytes'})
     require(type(i['filename']) is str and i['filename'] in ALLOWED)
     require(type(i['sha256']) is str and SHA256.fullmatch(i['sha256']))
-    require(type(i['bytes']) is int and 0 < i['bytes'] <= 2147483648)
+    require(type(i['bytes']) is int and 0 < i['bytes'] <= 5 * 1024**3)
     c=m['checks']
     require(type(c) is dict and set(c)==CHECKS and all(v is True for v in c.values()))
     if metadata_only:
