@@ -8,10 +8,10 @@ if (!(Test-Path -LiteralPath $notes -PathType Leaf)) { throw 'No reviewed patch 
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false) # gh writes UTF-8
 # GitHub metadata and raw tools output are not printed.
 function Read-DraftAssetIdentity {
-    $releaseJson=gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json isDraft,tagName,assets,body 2>$null
+    $releaseJson=gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json isDraft,tagName,name,assets,body 2>$null
     if ($LASTEXITCODE -ne 0) { throw 'Cannot access draft candidate' }
     $release=$releaseJson|ConvertFrom-Json
-    Assert-ReleaseText $release ([IO.File]::ReadAllText($notes))
+    Assert-ReleaseText $release $env:RELEASE_TAG ([IO.File]::ReadAllText($notes))
     Get-MetadataAssetIdentity $release $env:RELEASE_TAG $env:MANIFEST_SHA256
 }
 $identity=Read-DraftAssetIdentity

@@ -11,7 +11,9 @@ function Get-MetadataAssetIdentity([object]$Release,[string]$Tag,[string]$Approv
     return [string]::Join('|',@([string]$asset.id,[string]$asset.size,[string]$asset.updatedAt,[string]$asset.digest))
 }
 # The release text has to be patch-notes/VERSION/notes.md of main. GitHub's edit form changes line ends and the last one; nothing else may differ.
-function Assert-ReleaseText([object]$Release,[string]$Notes) {
+# The name is public too. Compared ordinal: -ceq overlooks invisible characters.
+function Assert-ReleaseText([object]$Release,[string]$Tag,[string]$Notes) {
+    if (![string]::Equals([string]$Release.name,'Zombies by Sunday '+$Tag.Substring(1),[StringComparison]::Ordinal)) { throw 'Release name is not the one of this version' }
     $texts=@(@([string]$Release.body,$Notes)|ForEach-Object {$_.Replace("`r`n","`n").TrimEnd("`n")})
     if ([string]::IsNullOrWhiteSpace($texts[1]) -or ![string]::Equals($texts[0],$texts[1],[StringComparison]::Ordinal)) { throw 'Release text is not the reviewed patch notes of this version' }
 }
