@@ -1,0 +1,20 @@
+# Paid Windows release: trusted private producer, metadata-only handoff
+
+This supersedes the proposed public-hosted private-source build. The public release repository does **not** clone the private game or private art, build a playable package, handle private producer credentials, upload a paid binary, or store private logs, symbols, caches or receipts. The game source's current repository name is `SpaceCorps/zombies-by-sunday` (formerly `SpaceCorps/outbreak`); the separate private art repository remains `SpaceCorps/outbreak-art`. Neither is a public workflow input or checkout origin.
+
+## Trusted producer boundary
+
+The release owner must separately approve the exact immutable private source and art revisions, and run the reviewed private packager on an already-authorized Windows x64 producer with measured free disk. Do not copy private source or art to a public Actions job, even when its compute is free. Never reuse SpaceCorps/play's public/free download artifact path for this paid game. Do not provision public source-read credentials, a public private-upload URL, or a public source-build environment. This documentation does not authorize spending, a larger hosted runner, or any release.
+
+1. On the trusted private producer, verify source/art revision and approved runtime-art allowlist, pinned signed Windows SDK, native test gate, full optimized client build, private standalone launch and checksummed runtime candidate. Keep exact logs, screenshots, hashes, files and receipts in the private boundary. A fixture test or basic SDK CI result does not prove a full candidate build.
+2. Measure actual build peak and available disk, then actual candidate/installer byte size and hashes; fail closed on insufficient capacity. Reuse verified owned build inputs and clean only explicitly job-owned paths after successful verification. Do not weaken disk safeguards or assume a standard public hosted runner can fit the build. Do not assume compressed archives fit a size limit without measuring.
+3. Sign with the approved private Windows release signer, verify Authenticode identity/certificate pin, and independently test actual installation and standalone play on a clean Windows environment. Keep the paid installer in separately approved private storage. A private transfer must use a narrowly scoped destination with integrity verification; confirm access controls and storage costs independently. The 5 GiB private single-object policy remains binding; exceeding it requires a separately reviewed private multipart delivery policy, not a public upload workaround.
+4. Verify Hangar/Stripe entitlement-protected access before any paid download, including non-owner denial, idempotent entitlement creation, refunds/disputes and revocation. No public object URL, direct CDN URL, credential, private log, or playable package belongs here.
+
+## Public metadata relay only
+
+After the release owner has independently accepted the signed private package, private delivery and entitlement gates, prepare the reviewed patch notes and the sanitized schema-2 `release-manifest.json` described in the current repository README. The manifest contains the approved private receipt's SHA-256, not raw private revision IDs or the receipt itself. All acceptance flags must reflect actual completed private verification. This public repository cannot validate the underlying private claims merely from the manifest.
+
+Use the already-existing metadata-only policy checks, draft patch-notes workflow, approved manifest verification and protected metadata publication workflow. A public draft may include exactly the approved sanitized metadata asset; it must never include a paid binary, private source, private art, private object URL, or private build output. Leave publication disabled until the separate required approval and protection checks are complete.
+
+No new source-build workflow, producer token, storage credential or hosted paid-content job is part of this proposal. Nothing here creates a release, alters existing metadata workflows, changes entitlement policy, or authorizes publication.
