@@ -78,16 +78,17 @@ END = re.compile(r'[.!?…]["”’\')]*$')
 SITE = 'com|net|org|io|gg|dev|app|se|nu|tv|eu|me|info'
 LINK = re.compile(rf'https?://\S+|www\.\S+|(?<![\w@.-])(?:[\w-]+\.)+(?:{SITE})\b(?:/\S*)?', re.I)
 OUR_LINK = re.compile(r'(?:https://)?(?:(?i:zombiesbysunday\.com)(?:/[\w./-]*)?|discord\.gg/KA3QFE3RSq)')
-FILE = ('rs|toml|lock|py|ps1|sh|bat|js|ts|css|html|ya?ml|json|md|txt|log|cfg|ini|exe|dll|pdb|msi|zip|png|jpe?g|glb|gltf'
-        '|wav|ogg|mp3|wasm')
 NAME = r'\w[\w.-]*\w'
-SHAPES = {  # what belongs to the inside, or what one of the pages would read as markup
-    'markup sign': re.compile(r'[\[\]<>*_`~\\|#]+'),
+SHAPES = {  # what belongs to the inside, what one of the pages would read as markup, and how no sentence begins
+    'markup sign': re.compile(r'[\[\]<>*_`~\\|#]+|&\w+;|(?<!\w):[\w+-]+:(?!\w)'),  # &amp; and :car: too
+    'list mark or small letter in front': re.compile(
+        r'^(?:\d+[.)](?=\s)|[^\w\s"“”‘’\'(]+|["“”‘’\'(]*[a-zåäö]\w*)'),
     '@name': re.compile(r'\w*@\w+'),
     'path or branch': re.compile(
         rf'(?:\b[A-Za-z]:/|(?<!\w)\.{{0,2}}/(?=\w))(?:[\w./-]*\w)?'  # not km/h, 24/7, 10/10 or W/A/S/D
         rf'|(?<![\w/.-])(?!\d+/\d+(?!\w)){NAME}/(?:[\w.-]+/)*{NAME}'),
-    'file': re.compile(rf'\b[\w-]+\.(?:{FILE})\b', re.I),
+    'file, site or missing space': re.compile(  # not t.ex., m.fl., 1.2.3 or 12.30
+        r'(?<![\w.-])[\w-]{2,}(?:\.[\w-]+)*\.[^\W\d_]{2}[\w-]*'),
     'number of a commit or a build': re.compile(r'\b(?:\d{6,}|(?=[a-f]*\d)(?=\d*[a-f])[0-9a-f]{7,40})\b'),
     'word from the inside': re.compile(r'\b(?:commits?|proto[ck]ol\w*|pull requests?|repository|refactor\w*)\b', re.I),
 }
@@ -96,7 +97,7 @@ SHAPES = {  # what belongs to the inside, or what one of the pages would read as
 def forbidden_words(path):
     """The lines of such a list as patterns."""
     for line in path.read_text(encoding='utf-8-sig').splitlines():
-        if line.strip() and not line.startswith('#'):
+        if line.strip() and not line.lstrip().startswith('#'):
             word = r'\s+'.join(map(re.escape, line.split())).replace(r'\*', r'[\w-]*')
             yield re.compile(rf'(?<!\w){word}(?!\w)', re.I if line == line.lower() else 0)
 
@@ -137,7 +138,7 @@ def read_news(folder):
             faults.append((path.name, 0, 'only NAME.txt files belong here'))
             continue
         try:
-            rows = path.read_bytes().decode('utf-8-sig').replace('\r\n', '\n').split('\n')
+            rows = path.read_bytes().decode('utf-8').replace('\ufeff', '').splitlines()
         except UnicodeDecodeError:
             faults.append((path.name, 0, 'not UTF-8'))
             continue
@@ -278,10 +279,14 @@ def render(lines, about, version, date):
 def check_news(folder, version='100.100.100', date='2000-01-01'):
     """What is wrong with a news folder, and the files that make writes from it if nothing is."""
     lines, about, faults = read_news(folder)
-    private = folder.resolve().with_name('forbidden_words.txt')
-    if not private.is_file():
-        faults.append(('../forbidden_words.txt', 0, 'missing: without it nobody knows which words to keep out'))
-    faults += faults_in(lines, about, tuple(forbidden_words(private)) if private.is_file() else ())
+    try:
+        words = tuple(forbidden_words(folder.resolve().with_name('forbidden_words.txt')))
+    except (OSError, UnicodeDecodeError):
+        words = ()
+    if not words:
+        faults.append(('../forbidden_words.txt', 0,
+                       'missing, empty or not UTF-8: without it nobody knows which words to keep out'))
+    faults += faults_in(lines, about, words)
     if faults:
         return sorted(faults, key=lambda fault: fault[:2]), {}
     files, faults = render(lines, about, version, date)
@@ -302,14 +307,16 @@ def check_written(folder):
         return sorted(faults, key=lambda fault: fault[:2])
     files, faults = render(lines, about, version, date)
     for name in sorted(files.keys() | {path.name for path in folder.iterdir()}):
-        if not (folder / name).is_file() or (folder / name).read_bytes() != files.get(name):
+        if name not in files:
+            faults.append((name, 0, 'does not belong here'))
+        elif not (folder / name).is_file() or (folder / name).read_bytes() != files[name]:
             faults.append((name, 0, 'not what make writes: change the lines and make the notes again'))
     return faults
 
 
 def check(folder):
     """What is wrong with either of the two, as (file, line, reason)."""
-    folder = Path(folder)
+    folder = Path(folder).resolve()
     if not folder.is_dir():
         return [('', 0, 'no such folder')]
     return check_written(folder) if (folder / 'notes.json').is_file() else check_news(folder)[0]
@@ -317,7 +324,7 @@ def check(folder):
 
 def make(news, version, date, out):
     """Writes the folder out/version, or writes nothing and says why."""
-    news = Path(news)
+    news = Path(news).resolve()
     if not news.is_dir():
         return [('', 0, 'no such folder')]
     if VERSION.fullmatch(news.name) and news.name != version:
@@ -362,6 +369,7 @@ def main():
             asked.date = datetime.datetime.strptime(asked.date, '%Y-%m-%d').date().isoformat()
         except ValueError:
             parser.error('--date is YYYY-MM-DD')
+        before = ' over the notes that stood there' if Path(asked.out, asked.version).exists() else ''
         folder, faults = asked.news, make(asked.news, asked.version, asked.date, asked.out)
     else:
         folder, faults = asked.folder, check(asked.folder)
@@ -369,7 +377,7 @@ def main():
         print(f'{Path(folder, name).as_posix()}{f":{line}" if line else ""}: {reason}', file=sys.stderr)
     if faults:
         sys.exit(1)
-    print(f'{asked.out}/{asked.version} written' if asked.command == 'make' else 'nothing wrong')
+    print(f'{asked.out}/{asked.version} written{before}' if asked.command == 'make' else 'nothing wrong')
 
 
 if __name__ == '__main__':
