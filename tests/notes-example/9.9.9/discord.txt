@@ -1,0 +1,7 @@
+**Zombies by Sunday 9.9.9: The penguin post**
+Penguins bring the mail now, and the moon has a door. All of it is made up, to show what comes out of a news folder.
+
+- Penguins bring the mail on Thursdays and ask for one herring.
+- The moon has a door, and any umbrella opens it.
+
+Everything that changed: <https://github.com/SpaceCorps/zombiesbysunday-releases/releases/tag/v9.9.9>

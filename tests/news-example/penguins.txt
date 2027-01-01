@@ -1,0 +1,7 @@
+# One file for each piece of work: KIND | AREA | English sentence. | Swedish sentence.
+big | people | Penguins bring the mail on Thursdays and ask for one herring. | Pingviner bär ut posten på torsdagar och vill ha en sill för det.
+new | phone | Press P to call the nearest penguin. | Tryck på P för att ringa till närmaste pingvin.
+new | food | A herring keeps for seven Thursdays if you sing to it. | En sill håller sig i sju torsdagar om du sjunger för den.
+better | speed | Letters arrive before they are written, even at 90 km/h. | Brev kommer fram innan de är skrivna, även i 90 km/h.
+
+known | sound | Penguins still hum out of tune: tell us which song it was at discord.gg/KA3QFE3RSq. | Pingviner nynnar fortfarande falskt: berätta vilken låt det var på discord.gg/KA3QFE3RSq.

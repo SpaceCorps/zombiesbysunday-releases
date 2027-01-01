@@ -1,0 +1,49 @@
+=== Title ===
+9.9.9: The penguin post
+
+=== Summary ===
+Penguins bring the mail now, and the moon has a door. All of it is made up, to show what comes out of a news folder.
+
+=== Text (first take the tick out of "Use visual editor", or players see the tags) ===
+Penguins bring the mail now, and the moon has a door. All of it is made up, to show what comes out of a news folder.
+
+[h2]Highlights[/h2]
+[list]
+[*]Penguins bring the mail on Thursdays and ask for one herring.
+[*]The moon has a door, and any umbrella opens it.
+[/list]
+
+[h2]New[/h2]
+[h3]Food[/h3]
+[list]
+[*]A herring keeps for seven Thursdays if you sing to it.
+[/list]
+
+[h3]Bag[/h3]
+[list]
+[*]The bag folds into a paper boat for two spoons.
+[/list]
+
+[h3]Phone[/h3]
+[list]
+[*]The phone shows the way to the moon, 24/7.
+[*]Press P to call the nearest penguin.
+[/list]
+
+[h2]Better[/h2]
+[h3]Speed[/h3]
+[list]
+[*]Letters arrive before they are written, even at 90 km/h.
+[/list]
+
+[h2]Fixed[/h2]
+[h3]Keys[/h3]
+[list]
+[*]Press M once and the moon no longer opens twice.
+[/list]
+
+[h2]Known problems[/h2]
+[h3]Sound[/h3]
+[list]
+[*]Penguins still hum out of tune: tell us which song it was at discord.gg/KA3QFE3RSq.
+[/list]
