@@ -4,7 +4,7 @@
 === Summary ===
 Pingviner bär ut posten nu, och månen har en dörr. Allt är påhittat, för att visa vad som kommer ut ur en nyhetsmapp.
 
-=== Text ===
+=== Text (first take the tick out of "Use visual editor", or players see the tags) ===
 Pingviner bär ut posten nu, och månen har en dörr. Allt är påhittat, för att visa vad som kommer ut ur en nyhetsmapp.
 
 [h2]Det viktigaste[/h2]

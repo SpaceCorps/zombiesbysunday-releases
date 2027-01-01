@@ -4,7 +4,7 @@
 === Summary ===
 Penguins bring the mail now, and the moon has a door. All of it is made up, to show what comes out of a news folder.
 
-=== Text ===
+=== Text (first take the tick out of "Use visual editor", or players see the tags) ===
 Penguins bring the mail now, and the moon has a door. All of it is made up, to show what comes out of a news folder.
 
 [h2]Highlights[/h2]

@@ -62,13 +62,14 @@ MONTHS = both('January February March April May June July August September Octob
               'januari februari mars april maj juni juli augusti september oktober november december'.split())
 
 SENTENCE, TITLE, INTRO, BIG_LINES = 180, 60, 360, 6
-# What Steam takes, seen on 31 December 2026. Lengths: the fields of its event editor, title 80 and summary 180 (both
+# What Steam takes, seen on 1 January 2027. Lengths: the fields of its event editor, title 80 and summary 180 (both
 # plain text), description 32,000 characters. The editor's code is public: eventeditor.js and main_english.json in
 # github.com/SteamDatabase/SteamTracking, steamcommunity.com/public/javascript/applications/community.
-# Tags: h2 and h3 stand in steamcommunity.com/comment/Announcement/formattinghelp, list and * in
-# steamcommunity.com/comment/ForumTopic/formattinghelp; partner.steamgames.com/doc/marketing/event_tools recommends
-# headers and lists for events. No other tag is used here.
+# Tags: h2, h3, list and * stand in the help of that editor, steamcommunity.com/comment/PartnerEvents/formattinghelp, and
+# partner.steamgames.com/doc/marketing/event_tools recommends headers and lists. No other tag is used here.
+# The editor opens with "Use visual editor" ticked, and there a pasted tag stays text that players see.
 STEAM_TITLE, STEAM_SUMMARY, STEAM_TEXT = 80, 180, 32000
+STEAM_TEXT_HEADING = '=== Text (first take the tick out of "Use visual editor", or players see the tags) ==='
 # One message on Discord: docs.discord.com/developers/resources/message, "content".
 DISCORD_TEXT = 2000
 MARKDOWN = {'kind': '## {}\n', 'area': '### {}\n', 'open': None, 'line': '- {}', 'close': ''}
@@ -259,7 +260,7 @@ def render(lines, about, version, date):
         files[steam] = '\n'.join((
             '=== Title ===', hold(steam, 'title', f'{version}: {title[language]}', STEAM_TITLE), '',
             '=== Summary ===', hold(steam, 'summary', summary(intro[language]), STEAM_SUMMARY), '',
-            '=== Text ===', hold(steam, 'text', f'{intro[language]}\n\n{body(lines, language, STEAM)}', STEAM_TEXT)))
+            STEAM_TEXT_HEADING, hold(steam, 'text', f'{intro[language]}\n\n{body(lines, language, STEAM)}', STEAM_TEXT)))
     files['discord.txt'] = hold('discord.txt', 'message', '\n'.join((
         f'**{GAME} {version}: {title["en"]}**', intro['en'], '',
         *(f'- {line["en"]}' for _, found in dict(sections(lines))['big'] for line in found), '',

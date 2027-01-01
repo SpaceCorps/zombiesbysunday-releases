@@ -28,7 +28,7 @@ Every release has patch notes, and none is published without them. Whoever makes
 
 What `make` and `check` refuse, by file and line: an unknown kind or area, a missing translation, more than 180 characters, no end mark, a list mark or a small letter in front, the same sentence twice, no title, no big line or more than six, links to other sites, markup, @names, paths, files, commit and build numbers and words like "commit". In the lines they also refuse every word in `news/forbidden_words.txt` of the game repository, and without that list nothing passes; it is private, never copy it here. Whether a sentence is true, only a reader can say.
 
-By hand, once the release is out: steam-en.txt and steam-sv.txt go into the event editor of Steamworks, which has a field each for title, summary and text in every language, and discord.txt goes into the news channel. notes.json is for the website and the game.
+By hand, once the release is out: steam-en.txt and steam-sv.txt go into the event editor of Steamworks (event type "Small Update / Patch Notes"), which has a field each for title, summary and text in every language. Take the tick out of "Use visual editor" before you paste the text, or players see its tags. discord.txt goes into the news channel. notes.json is for the website and the game.
 
 ## Tests
 
