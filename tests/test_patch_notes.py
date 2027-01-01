@@ -1,3 +1,4 @@
+import contextlib
 import importlib.util
 import json
 from pathlib import Path
@@ -76,11 +77,20 @@ class PatchNotes(unittest.TestCase):
                     'extra.txt:1: 5 parts instead of 4: no | inside a sentence')
 
     def test_length_and_end_mark(self):
-        self.assertEqual(self.reasons(self.write(f'new | cars | {"a" * 179}. | {"å" * 179}!\n')), [])
-        self.refuse(f'new | cars | {"a" * 180}. | Bilar nynnar\n',
+        self.assertEqual(self.reasons(self.write(f'new | cars | {"A" * 179}. | {"Å" * 179}!\n')), [])
+        self.refuse(f'new | cars | {"A" * 180}. | Bilar nynnar\n',
                     'extra.txt:1: English: 181 characters, at most 180', 'extra.txt:1: Swedish: no end mark')
         self.assertEqual(self.reasons(self.write('new | cars | It says "No room." | Det står "Fullt."\n')), [])
         self.refuse('new | cars | Cars hum. | Bilar\u00adna nynnar.\n', 'extra.txt:1: Swedish: an invisible character')
+
+    def test_how_a_sentence_begins(self):
+        for text, front in (('- Cars hum.', '-'), ('• Cars hum.', '•'), ('1. Cars hum.', '1.'), ('2) Cars hum.', '2)'),
+                            ('cars hum.', 'cars'), ('älgar nynnar.', 'älgar'), ('“cars” hum.', '“cars'), ('…!', '…!')):
+            with self.subTest(text=text):
+                self.assertEqual(p.wrong(text, 180, True), [f'list mark or small letter in front "{front}"'])
+        for text in ('Älgar nynnar.', '24 cars hum.', '1.5 cars hum.', '"Full," says the sign.', '“Fullt” står det.'):
+            with self.subTest(text=text):
+                self.assertEqual(p.wrong(text, 180, True), [])
 
     def test_what_belongs_to_the_inside(self):
         for text, *reasons in (
@@ -89,11 +99,16 @@ class PatchNotes(unittest.TestCase):
                 ('See wish/boats', 'path or branch "wish/boats"'),
                 ('See C:/games/cars', 'path or branch "C:/games/cars"'),
                 ('See ./cars', 'path or branch "./cars"'),
-                ('See cars.toml', 'file "cars.toml"'),
+                ('See cars.toml', 'file, site or missing space "cars.toml"'),
+                ('See red-cars.v2.ktx2', 'file, site or missing space "red-cars.v2.ktx2"'),
+                ('See cars.example', 'file, site or missing space "cars.example"'),
+                ('Cars hum.The moon too', 'file, site or missing space "hum.The"'),
                 ('See @everyone', '@name "@everyone"'),
                 ('See [cars]', 'markup sign "["', 'markup sign "]"'),
                 ('See big_cars', 'markup sign "_"'),
                 ('See #12', 'markup sign "#"'),
+                ('Salt &amp; pepper', 'markup sign "&amp;"'),
+                ('A :car: hums', 'markup sign ":car:"'),
                 ('See the new Protocol', 'word from the inside "Protocol"'),
                 ('See https://example.com/cars', 'link "https://example.com/cars"'),
                 ('See cars.example.org', 'link "cars.example.org"'),
@@ -105,7 +120,9 @@ class PatchNotes(unittest.TestCase):
         for text in ('Cars reach 90 km/h, 24/7.', 'Walk with W/A/S/D.', 'Branches break, and 10/10 cars rust.',
                      'The defaced wall is 100 000 years old.', 'Version 1.2.3 had no moon.', 'Press E: it hums.',
                      'Read more at https://zombiesbysunday.com/news, or at zombiesbysunday.com.',
-                     'Talk to us at discord.gg/KA3QFE3RSq!', 'The forest hums at fallout, "says who"…'):
+                     'Talk to us at discord.gg/KA3QFE3RSq!', 'The moon hums at dusk, "says who"…',
+                     'Salt & pepper, at 10:30:15 or 12.30.', 'Rockar, t.ex. regnrockar, bl.a. gula, m.fl. plagg.',
+                     'Wait...then it hums.'):
             with self.subTest(text=text):
                 self.assertEqual(p.wrong(text, 180, True), [])
 
@@ -115,9 +132,13 @@ class PatchNotes(unittest.TestCase):
                    'extra.txt:1: Swedish: forbidden word "Wobbletron"']
         self.assertEqual(self.reasons(), reasons)
         self.assertEqual(len(p.make(self.news, '9.9.9', '2000-02-29', self.root / 'out')), 2)
-        (self.root / 'forbidden_words.txt').unlink()
         self.write('')
-        missing = '../forbidden_words.txt:0: missing: without it nobody knows which words to keep out'
+        missing = ('../forbidden_words.txt:0: missing, empty or not UTF-8: '
+                   'without it nobody knows which words to keep out')
+        for data in (b'', b'\n  # a remark\n', b'caf\xe9\n', 'cars\n'.encode('utf-16')):
+            (self.root / 'forbidden_words.txt').write_bytes(data)
+            self.assertEqual(self.reasons(), [missing])
+        (self.root / 'forbidden_words.txt').unlink()
         self.assertEqual(self.reasons(), [missing])
         self.assertEqual(len(p.make(self.news, '9.9.9', '2000-02-29', self.root / 'out')), 1)
         self.assertFalse((self.root / 'out').exists())
@@ -133,7 +154,7 @@ class PatchNotes(unittest.TestCase):
 
     def test_same_sentence_twice(self):
         self.write('new | cars | Cars hum. | Bilar nynnar.\n', 'a.txt')
-        self.refuse('better | looks | cars  hum! | Alla bilar nynnar.\n',
+        self.refuse('better | looks | Cars  HUM! | Alla bilar nynnar.\n',
                     'b.txt:1: English: the same sentence as in a.txt:1', name='b.txt')
 
     def test_big_lines(self):
@@ -150,11 +171,11 @@ class PatchNotes(unittest.TestCase):
         self.refuse(intro, 'about.txt:0: no title', name='about.txt')
         self.refuse('title | Cars | Bilar\n', 'about.txt:0: no intro', name='about.txt')
         self.refuse(f'title | Cars\n{intro}', 'about.txt:1: Swedish: missing', name='about.txt')
-        self.refuse(f'title | {"a" * 61} | Bilar\n{intro}', 'about.txt:1: English: 61 characters, at most 60',
+        self.refuse(f'title | {"A" * 61} | Bilar\n{intro}', 'about.txt:1: English: 61 characters, at most 60',
                     name='about.txt')
         self.refuse(f'title | Cars | Bilar\ntitle | Hum | Nynna\n{intro}',
                     'about.txt:2: "title": one title and one intro belong here', name='about.txt')
-        self.refuse(f'title | Cars | Bilar\nintro | {"a" * 200}. Hum. | Bilar nynnar.\n',
+        self.refuse(f'title | Cars | Bilar\nintro | {"A" * 200}. Hum. | Bilar nynnar.\n',
                     'about.txt:2: English: the first sentence is the summary on Steam, at most 180 characters',
                     name='about.txt')
         (self.news / 'about.txt').unlink()
@@ -168,12 +189,15 @@ class PatchNotes(unittest.TestCase):
         (self.news / 'cars.md').unlink()
         (self.news / 'cars.txt').write_bytes('new | cars | Cars hum. | Båtar nynnar.\n'.encode('latin-1'))
         self.assertEqual(self.reasons(), ['cars.txt:0: not UTF-8'])
+        for end in (b'\n', b'\r\n', b'\r', b'\n\xef\xbb\xbf'):
+            (self.news / 'cars.txt').write_bytes(b'# a remark' + end + b'new | cars | Cars hum. |')
+            self.assertEqual(self.reasons(), ['cars.txt:2: Swedish: missing'])
 
     def test_limits_of_steam_and_discord(self):
         def longest(letter, number, size=180):
             return f'{number} {letter * (size - 5)}.'
         first, second = longest('å', 100), longest('ä', 100, 179)
-        self.write(f'title | {"t" * 60} | {"t" * 60}\nintro | {first} {second} | {second} {first}\n', 'about.txt')
+        self.write(f'title | {"T" * 60} | {"T" * 60}\nintro | {first} {second} | {second} {first}\n', 'about.txt')
         for name in ('penguins.txt', 'moon-door.txt'):
             (self.news / name).unlink()
         self.write(''.join(f'big | cars | {longest("b", n)} | {longest("c", n)}\n' for n in range(101, 107)))
@@ -182,7 +206,7 @@ class PatchNotes(unittest.TestCase):
         self.assertLess(1600, p.length(files['discord.txt'].decode('utf-8')))
         self.assertLessEqual(p.length(files['discord.txt'].decode('utf-8')), 2000)
         title, summary, text = files['steam-en.txt'].decode('utf-8').split('\n\n', 2)
-        self.assertEqual(title, f'=== Title ===\n100.100.100: {"t" * 60}')
+        self.assertEqual(title, f'=== Title ===\n100.100.100: {"T" * 60}')
         self.assertEqual(summary, f'=== Summary ===\n{first}')
         self.write(''.join(f'new | cars | {longest("d", n)} | Bil {n} nynnar.\n' for n in range(200, 380)), 'many.txt')
         self.assertRegex('\n'.join(self.reasons()),
@@ -194,8 +218,10 @@ class PatchNotes(unittest.TestCase):
         self.assertFalse((self.root / 'out').exists())
         (self.news / 'extra.txt').unlink()
         moved = self.news.rename(self.root / '9.9.8')
-        self.assertEqual(p.make(moved, '9.9.9', '2000-02-29', self.root / 'out'),
-                         [('', 0, 'these lines belong to 9.9.8, not to 9.9.9')])
+        with contextlib.chdir(moved):
+            for folder in (moved, '.'):
+                self.assertEqual(p.make(folder, '9.9.9', '2000-02-29', self.root / 'out'),
+                                 [('', 0, 'these lines belong to 9.9.8, not to 9.9.9')])
         self.assertEqual(p.make(self.news, '9.9.9', '2000-02-29', self.root / 'out'), [('', 0, 'no such folder')])
         self.assertIn(('notes.json', 0, 'only NAME.txt files belong here'),
                       p.make(WRITTEN, '9.9.9', '2000-03-01', self.root / 'out'))
@@ -205,12 +231,14 @@ class PatchNotes(unittest.TestCase):
         folder = self.root / '9.9.9'
         shutil.copytree(WRITTEN, folder)
         self.assertEqual(self.reasons(folder), [])
+        with contextlib.chdir(folder):
+            self.assertEqual(self.reasons('.'), [])
         changed = 'not what make writes: change the lines and make the notes again'
         (folder / 'notes.md').write_bytes((folder / 'notes.md').read_bytes().replace(b'umbrella', b'key'))
         (folder / 'steam-sv.txt').unlink()
         (folder / 'setup.exe').write_bytes(b'fixture')
-        self.assertEqual(self.reasons(folder),
-                         [f'{name}:0: {changed}' for name in ('notes.md', 'setup.exe', 'steam-sv.txt')])
+        self.assertEqual(self.reasons(folder), [f'notes.md:0: {changed}', 'setup.exe:0: does not belong here',
+                                                f'steam-sv.txt:0: {changed}'])
         notes = json.loads((WRITTEN / 'notes.json').read_text(encoding='utf-8'))
         notes['sections'][0]['areas'][0]['lines'][0]['en'] = 'Penguins read the protocol.'
         (folder / 'notes.json').write_text(json.dumps(notes, ensure_ascii=False, indent=2), encoding='utf-8')
@@ -231,8 +259,10 @@ class PatchNotes(unittest.TestCase):
 
     def test_command_line(self):
         out = self.root / 'out'
-        made = self.run_tool('make', '--news', self.news, '--version', '9.9.9', '--date', '2000-02-29', '--out', out)
-        self.assertEqual((made.returncode, made.stderr), (0, b''))
+        for said in ('written', 'written over the notes that stood there'):
+            made = self.run_tool('make', '--news', self.news, '--version', '9.9.9', '--date', '2000-02-29', '--out', out)
+            self.assertEqual((made.returncode, made.stderr), (0, b''))
+            self.assertEqual(made.stdout.decode('utf-8'), f'{out}/9.9.9 {said}\n')
         self.assertEqual(self.run_tool('latest', '--out', out).stdout, b'9.9.9\n')
         self.assertEqual(self.run_tool('check', out / '9.9.9').returncode, 0)
         self.write('new | cars | Cars hum. |\n')
